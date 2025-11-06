@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive RFM Analysis Dashboard</title>
+
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <!-- Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
+    
+    <style>
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: #f0f2f5;
+        }
+        .dashboard-card {
+            background-color: #ffffff;
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            height: 100%;
+        }
+        .kpi-card {
+            display: flex;
+            align-items: center;
+        }
+        .kpi-icon {
+            font-size: 2.5rem;
+            padding: 1rem;
+            border-radius: 50%;
+            margin-right: 1rem;
+            color: white;
+            width: 60px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .kpi-value {
+            font-size: 2rem;
+            font-weight: 700;
+        }
+        .kpi-label {
+            color: #6c757d;
+        }
+        #loader {
+            display: none;
+            text-align: center;
+            padding: 2rem;
+        }
+        .chart-container {
+             min-height: 400px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg bg-white border-bottom">
+        <div class="container-fluid">
+            <a class="navbar-brand fw-bold text-primary" href="#">
+                <i class="fa-solid fa-chart-pie"></i> RFM Analysis Dashboard
+            </a>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="main-content container-fluid p-4">
+        <!-- File Input -->
+        <div class="dashboard-card">
+            <h5 class="card-title">Load Your Data</h5>
+            <p>Please select your pre-analyzed <code>RFM_Analysis_Results.csv</code> file.</p>
+            <input class="form-control" type="file" id="csv-file-input">
+        </div>
+
+        <div id="loader" class="text-center my-4">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <p class="mt-2">Analyzing data, please wait...</p>
+        </div>
+
+        <!-- Dashboard Content (hidden until file is loaded) -->
+        <div id="dashboard-content" style="display: none;">
+            <!-- Overall KPI Cards -->
+            <div class="row">
+                <div class="col-md-4">
+                    <div class="dashboard-card kpi-card">
+                        <i class="fa-solid fa-users kpi-icon bg-primary"></i>
+                        <div>
+                            <div id="total-customers" class="kpi-value">0</div>
+                            <div class="kpi-label">Total Customers</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="dashboard-card kpi-card">
+                        <i class="fa-solid fa-wallet kpi-icon bg-info"></i>
+                        <div>
+                            <div id="total-monetary" class="kpi-value">0</div>
+                            <div class="kpi-label">Total Monetary Value</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="dashboard-card kpi-card">
+                        <i class="fa-solid fa-repeat kpi-icon bg-secondary"></i>
+                        <div>
+                            <div id="avg-frequency" class="kpi-value">0</div>
+                            <div class="kpi-label">Average Frequency</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Segment Distribution and Monetary Value Charts -->
+            <div class="row">
+                <div class="col-lg-6">
+                    <div class="dashboard-card chart-container">
+                         <h5 class="card-title">Customer Segment Distribution</h5>
+                         <div id="segment-chart"></div>
+                    </div>
+                </div>
+                <div class="col-lg-6">
+                    <div class="dashboard-card chart-container">
+                         <h5 class="card-title">Total Monetary Value by Segment</h5>
+                         <div id="monetary-chart"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RFM Bubble Chart -->
+            <div class="row">
+                <div class="col-12">
+                     <div class="dashboard-card chart-container">
+                         <h5 class="card-title">RFM Segments Analysis (Recency vs. Frequency vs. Monetary)</h5>
+                         <div id="bubble-chart"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Detailed Data Table -->
+            <div class="row">
+                <div class="col-12">
+                    <div class="dashboard-card">
+                        <h5 class="card-title">Detailed RFM Data</h5>
+                        <div class="table-responsive">
+                            <table class="table table-striped table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>ARN_CODE</th>
+                                        <th>Recency</th>
+                                        <th>Frequency</th>
+                                        <th>Monetary</th>
+                                        <th>R</th>
+                                        <th>F</th>
+                                        <th>M</th>
+                                        <th>Segment</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="rfm-table-body">
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+document.getElementById('csv-file-input').addEventListener('change', function(event) {
+    const file = event.target.files[0];
+    if (file) {
+        $('#loader').show();
+        $('#dashboard-content').hide();
+        
+        Papa.parse(file, {
+            header: true,
+            skipEmptyLines: true,
+            complete: function(results) {
+                processAndRenderDashboard(results.data);
+            }
+        });
+    }
+});
+
+function processAndRenderDashboard(data) {
+    // 1. Parse and prepare data from the pre-analyzed CSV
+    const rfmData = data.map(row => ({
+        ARN_CODE: row.ARN_CODE,
+        Recency: parseFloat(row.Recency) || 0,
+        Frequency: parseFloat(row.Frequency) || 0,
+        Monetary: parseFloat(row.Monetary) || 0,
+        R_Score: parseInt(row.R_Score) || 0,
+        F_Score: parseInt(row.F_Score) || 0,
+        M_Score: parseInt(row.M_Score) || 0
+    }));
+
+    // 2. Assign Segments based on scores
+    rfmData.forEach(row => {
+        const totalScore = row.R_Score + row.F_Score + row.M_Score;
+        if (totalScore >= 12) row.Segment = 'Champions';
+        else if (totalScore >= 9) row.Segment = 'Potential Loyalists';
+        else if (totalScore >= 7) row.Segment = 'At-Risk Customers';
+        else if (totalScore >= 5) row.Segment = 'Need Attention';
+        else row.Segment = 'Hibernating';
+    });
+
+    // 3. Perform Analytics Calculations
+    const totalCustomers = rfmData.length;
+    const totalMonetary = rfmData.reduce((sum, row) => sum + row.Monetary, 0);
+    const totalFrequency = rfmData.reduce((sum, row) => sum + row.Frequency, 0);
+    const avgFrequency = totalFrequency / totalCustomers;
+
+    const segmentAnalytics = {};
+    rfmData.forEach(row => {
+        if (!segmentAnalytics[row.Segment]) {
+            segmentAnalytics[row.Segment] = { count: 0, monetary: 0, recency: 0, frequency: 0 };
+        }
+        segmentAnalytics[row.Segment].count++;
+        segmentAnalytics[row.Segment].monetary += row.Monetary;
+        segmentAnalytics[row.Segment].recency += row.Recency;
+        segmentAnalytics[row.Segment].frequency += row.Frequency;
+    });
+
+    // 4. Render Dashboard
+    renderKPIs(totalCustomers, totalMonetary, avgFrequency);
+    renderCharts(segmentAnalytics);
+    renderTable(rfmData);
+
+    $('#loader').hide();
+    $('#dashboard-content').show();
+}
+
+function renderKPIs(totalCustomers, totalMonetary, avgFrequency) {
+    $('#total-customers').text(totalCustomers.toLocaleString());
+    $('#total-monetary').text('₹' + totalMonetary.toLocaleString('en-IN', { maximumFractionDigits: 0 }));
+    $('#avg-frequency').text(avgFrequency.toFixed(2));
+}
+
+function renderCharts(analytics) {
+    const segments = Object.keys(analytics);
+    const segmentCounts = segments.map(s => analytics[s].count);
+    const segmentMonetary = segments.map(s => analytics[s].monetary);
+
+    // --- Segment Distribution Chart (Bar) ---
+    const barOptions = {
+        series: [{ name: 'Number of Customers', data: segmentCounts }],
+        chart: { type: 'bar', height: 350, toolbar: { show: false } },
+        xaxis: { categories: segments },
+        yaxis: { title: { text: 'Number of Customers' } },
+        plotOptions: { bar: { borderRadius: 4, horizontal: false, } },
+        dataLabels: { enabled: false }
+    };
+    $('#segment-chart').empty();
+    new ApexCharts(document.querySelector("#segment-chart"), barOptions).render();
+
+    // --- Monetary by Segment Chart (Horizontal Bar) ---
+    const monetaryOptions = {
+        series: [{ name: 'Total Monetary Value', data: segmentMonetary }],
+        chart: { type: 'bar', height: 350, toolbar: { show: false } },
+        plotOptions: { bar: { borderRadius: 4, horizontal: true, } },
+        dataLabels: { enabled: false },
+        xaxis: { 
+            categories: segments,
+            labels: {
+                formatter: function (val) {
+                    return '₹' + (val / 100000).toFixed(1) + 'L';
+                }
+            }
+        },
+        tooltip: { y: { formatter: (val) => `₹${val.toLocaleString('en-IN')}` } }
+    };
+    $('#monetary-chart').empty();
+    new ApexCharts(document.querySelector("#monetary-chart"), monetaryOptions).render();
+
+    // --- RFM Bubble Chart ---
+    const bubbleSeries = segments.map(s => {
+        const seg = analytics[s];
+        return {
+            name: s,
+            data: [[
+                seg.recency / seg.count, // Avg Recency
+                seg.frequency / seg.count, // Avg Frequency
+                seg.monetary // Total Monetary
+            ]]
+        };
+    });
+
+    const bubbleOptions = {
+        series: bubbleSeries,
+        chart: { type: 'bubble', height: 350, toolbar: { show: true } },
+        dataLabels: { enabled: false },
+        fill: { opacity: 0.8 },
+        xaxis: {
+            tickAmount: 10,
+            title: { text: 'Average Recency (Lower is Better)' },
+            reversed: true
+        },
+        yaxis: {
+            max: (max) => max * 1.1,
+            title: { text: 'Average Frequency (Higher is Better)' }
+        },
+        zaxis: {
+            title: { text: 'Total Monetary Value' }
+        },
+        tooltip: {
+            y: { title: { formatter: () => 'Avg Frequency:' } },
+            x: { title: { formatter: () => 'Avg Recency:' } },
+            z: { title: { formatter: () => 'Total Monetary:' }, formatter: (val) => `₹${val.toLocaleString('en-IN')}` }
+        }
+    };
+    $('#bubble-chart').empty();
+    new ApexCharts(document.querySelector("#bubble-chart"), bubbleOptions).render();
+}
+
+function renderTable(rfmData) {
+    const tableBody = $('#rfm-table-body');
+    tableBody.empty();
+    rfmData.slice(0, 100).forEach(row => { // Show first 100 rows for performance
+        const tableRow = `<tr>
+            <td>${row.ARN_CODE}</td>
+            <td>${row.Recency.toFixed(0)}</td>
+            <td>${row.Frequency.toFixed(0)}</td>
+            <td>${row.Monetary.toLocaleString('en-IN', { style: 'currency', currency: 'INR' })}</td>
+            <td>${row.R_Score}</td>
+            <td>${row.F_Score}</td>
+            <td>${row.M_Score}</td>
+            <td><span class="badge bg-primary">${row.Segment}</span></td>
+        </tr>`;
+        tableBody.append(tableRow);
+    });
+}
+</script>
+
+</body>
+</html>
